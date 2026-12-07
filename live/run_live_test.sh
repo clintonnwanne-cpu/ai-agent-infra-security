@@ -402,6 +402,10 @@ cmd_test() {
     log "LIVE VERIFIED. Evidence: $run_dir"
   else
     log "NOT fully verified (kill switch $ks_exit, AWS verifier $v_exit). Evidence: $run_dir"
+    log '--- kill switch output ---'; cat "$run_dir/killswitch.log"
+    log '--- last AWS probe observations ---'; tail -n 5 "$run_dir/verifier.log"
+    log 'When finished, tear down: live/run_live_test.sh down'
+    exit 1
   fi
   log 'When finished, tear down: live/run_live_test.sh down'
 }

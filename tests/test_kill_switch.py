@@ -30,7 +30,8 @@ if name != "aws":
 if operation == "iam get-role":
     trust = json.loads((state / "trust").read_text())
     if os.environ.get("STALE_TRUST") and (state / "policy").exists():
-        trust["Statement"] = [x for x in trust["Statement"] if x.get("Sid") != "AIAgentEmergencyDenyAssumption"]
+        trust["Statement"] = [x for x in trust["Statement"]
+                              if not x.get("Sid", "").startswith("AIAgentEmergencyDenyAssumption")]
     print(json.dumps({"Role": {"Arn": "arn:aws:iam::123456789012:role/" + os.environ["AGENT_ROLE_NAME"],
                               "AssumeRolePolicyDocument": trust}}))
 elif operation == "sts get-caller-identity":
@@ -41,7 +42,12 @@ elif operation == "sts get-caller-identity":
 elif operation == "iam put-role-policy":
     (state / "policy").write_text(args[args.index("--policy-document") + 1])
 elif operation == "iam update-assume-role-policy":
-    (state / "trust").write_text(args[args.index("--policy-document") + 1])
+    document = args[args.index("--policy-document") + 1]
+    # Real IAM rejected this in the live EKS run: MalformedPolicyDocument "STAR".
+    if any(s.get("Principal") == "*" for s in json.loads(document)["Statement"]):
+        print('MalformedPolicyDocument: invalid principal: "STAR":"*"', file=sys.stderr)
+        sys.exit(254)
+    (state / "trust").write_text(document)
 elif operation == "iam get-role-policy":
     if not (state / "policy").exists():
         print("NoSuchEntity", file=sys.stderr); sys.exit(1)
@@ -91,10 +97,13 @@ class KillSwitchTests(unittest.TestCase):
         self.assertNotIn("Condition", policy)  # includes old AND race-window sessions
         trust = json.loads((self.state / "trust").read_text())["Statement"]
         self.assertEqual(trust[0], TRUST["Statement"][0])
-        self.assertEqual(trust[-1]["Principal"], "*")
-        self.assertEqual(trust[-1]["Effect"], "Deny")
-        self.assertEqual(set(trust[-1]["Action"]), {
-            "sts:AssumeRole", "sts:AssumeRoleWithSAML", "sts:AssumeRoleWithWebIdentity"})
+        deny = trust[-1]
+        self.assertEqual(deny["Effect"], "Deny")
+        self.assertTrue(deny["Sid"].startswith("AIAgentEmergencyDenyAssumption"))
+        # Mirrors the trusted principal and action; never a bare "*" (IAM rejects it).
+        self.assertEqual(deny["Principal"], TRUST["Statement"][0]["Principal"])
+        self.assertEqual(deny["Action"], TRUST["Statement"][0]["Action"])
+        self.assertNotIn("Condition", deny)
         pods = next(c for c in calls if c[0] == "kubectl" and "pods" in c)
         self.assertIn("spec.serviceAccountName=ai-agent-sa", pods)
         self.assertIn("test-context", pods)
@@ -105,6 +114,28 @@ class KillSwitchTests(unittest.TestCase):
             self.assertEqual(self.run_switch("--iam-only").returncode, 0)
         trust = json.loads((self.state / "trust").read_text())["Statement"]
         self.assertEqual(len(trust), 2)
+
+    def test_every_trusted_principal_gets_a_matching_deny(self):
+        aws_allow = {"Effect": "Allow", "Principal": {"AWS": "arn:aws:iam::123456789012:role/ci"},
+                     "Action": "sts:AssumeRole"}
+        (self.state / "trust").write_text(json.dumps(
+            {**TRUST, "Statement": TRUST["Statement"] + [aws_allow]}))
+        result = self.run_switch("--iam-only")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        trust = json.loads((self.state / "trust").read_text())["Statement"]
+        denies = [s for s in trust if s["Effect"] == "Deny"]
+        self.assertEqual([(d["Principal"], d["Action"]) for d in denies],
+                         [(TRUST["Statement"][0]["Principal"], TRUST["Statement"][0]["Action"]),
+                          (aws_allow["Principal"], aws_allow["Action"])])
+        self.assertEqual(len({d["Sid"] for d in denies}), 2)
+
+    def test_trust_without_allow_principal_fails_without_writing(self):
+        (self.state / "trust").write_text(json.dumps({"Version": "2012-10-17", "Statement": []}))
+        result = self.run_switch("--iam-only")
+        self.assertEqual(result.returncode, 1)
+        self.assertFalse(any(c[1:3] == ["iam", "update-assume-role-policy"] for c in self.calls()))
+        # The deny-all quarantine is still applied.
+        self.assertTrue((self.state / "policy").exists())
 
     def test_single_statement_trust_supported(self):
         (self.state / "trust").write_text(json.dumps({**TRUST, "Statement": TRUST["Statement"][0]}))

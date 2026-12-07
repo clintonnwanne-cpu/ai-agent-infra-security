@@ -160,10 +160,12 @@ The script runs these controls sequentially, with IAM first:
 1. Validate the intended AWS account and reject use of the target role as
    the operator. Install the reserved inline policy `AIAgentEmergencyDenyAll`:
    an unconditional `Deny` on `Action: "*"`, `Resource: "*"`.
-2. Preserve the existing trust statements and add the reserved statement
-   `AIAgentEmergencyDenyAssumption`, denying `AssumeRole`,
-   `AssumeRoleWithSAML`, and `AssumeRoleWithWebIdentity` for all principals.
-   Read back both policies.
+2. Preserve the existing trust statements and add reserved statements
+   (`AIAgentEmergencyDenyAssumption0`, `1`, ...) that deny, without
+   conditions, each principal and action the role currently trusts. A bare
+   `"Principal": "*"` deny is not used: IAM rejected it with
+   `MalformedPolicyDocument` during the first live EKS run. Read back both
+   policies. The deny-all quarantine is applied even if the trust update fails.
 3. Delete the configured namespace RoleBinding and ServiceAccount, and
    request deletion of every pod in that namespace using that ServiceAccount,
    including pods without an `app=ai-agent` label.
