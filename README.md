@@ -296,6 +296,10 @@ start**, not a global revocation latency. It covers one session, one
 read action, one assumption path, and one region. Test other required
 service actions/regions separately using successful baselines.
 
+An end-to-end harness for this procedure, including lab setup, Kubernetes
+probes with the agent's real token, timing evidence and teardown, is in
+[`live/`](live/README.md).
+
 ### Kubernetes checks
 
 Before containment, record a successful namespace pod-list authorization
