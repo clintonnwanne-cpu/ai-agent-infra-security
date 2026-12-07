@@ -8,15 +8,17 @@ permissions:
 jobs:
   dump:
     runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        run_id: [47861525437, 47868734986]
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: live-evidence
           path: evidence
-          run-id: 47861525437
+          run-id: ${{ matrix.run_id }}
           github-token: ${{ github.token }}
-      - name: Print evidence files
+      - name: Print evidence archive
         run: |
-          for f in $(find evidence -type f | sort); do
-            echo "===== $f"; cat "$f"; echo
-          done
+          find evidence -type f | sort | xargs sha256sum
+          tar -C evidence -czf ev.tgz . && echo "BEGIN-B64" && base64 -w 76 ev.tgz && echo "END-B64"
