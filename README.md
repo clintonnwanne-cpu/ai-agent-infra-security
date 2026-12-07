@@ -3,9 +3,11 @@
 An experimental infrastructure-security proof of concept for AI agents on
 EKS. Terraform and Kubernetes manifests define scoped permissions, explicit
 deny guardrails, network-policy configuration, and an emergency containment
-workflow. Verification currently consists of static analysis, offline tests,
-and mocked Terraform evidence; live AWS/EKS enforcement and deployment
-readiness remain unverified.
+workflow. Verification consists of static analysis, offline tests, mocked Terraform
+evidence, and one verified live kill-switch run on a disposable EKS cluster
+([measured results](#measured-on-a-real-eks-cluster)). Network-policy
+enforcement, S3 log delivery, agent KMS/S3 functionality, and production
+deployment readiness remain unverified.
 
 ---
 
@@ -192,6 +194,43 @@ only that requests completed and IAM read-back matched; the script says
 that data-plane containment and pod termination remain unverified.
 Unknown options and conflicting `--iam-only --k8s-only` exit before any calls.
 `--dry-run` makes no AWS or Kubernetes calls.
+
+### Measured on a real EKS cluster
+
+The [live harness](live/README.md) built a disposable cluster from this
+repo's Terraform (us-east-2, Kubernetes 1.35, platform eks.29, two t3.small
+nodes), ran the kill switch against a running agent, probed enforcement
+once per second, and destroyed every resource afterward. It ran from GitHub
+Actions with a short-lived OIDC role in a personal lab account.
+[Run 47868734986](https://github.com/clintonnwanne-cpu/ai-agent-infra-security/actions/runs/47868734986),
+December 7, 2026. Seconds are measured from kill switch start:
+
+| What was cut off | Seconds |
+| --- | --- |
+| Agent ServiceAccount can no longer list pods (RBAC) | 5.9 |
+| Agent's existing Kubernetes token refused | 6.1 |
+| Agent pod that exits on SIGTERM gone | 8.7 |
+| Unlabeled agent pod that ignores SIGTERM gone | 38.7 |
+| Agent's existing AWS session denied (`ec2:DescribeInstances`) | 12.0 |
+| New AWS sign-in as the agent role denied (`AssumeRoleWithWebIdentity`) | 14.5 |
+
+The kill switch itself ran in 6.9 seconds and exited 0.
+
+The first live run (run 47861525437, same day) failed, and that failure is
+why the trust-policy step now looks the way it does. IAM rejected the
+original `"Principal": "*"` deny with `MalformedPolicyDocument`, so the
+kill switch exited 1 and new web-identity sign-ins stayed open for the full
+300-second observation window. The deny-all quarantine still cut off the
+existing AWS session (at 58.1 seconds in that run), and the Kubernetes
+results matched the run above to within about a second. The fix mirrors each
+trusted principal into an unconditional deny, and the offline fake IAM now
+rejects a bare `*` principal so the mistake cannot pass tests again.
+
+Limits: one verified run, one region, one session, one EC2 read and one
+assumption path. AWS-side timing varied between the two runs (existing
+session denied at 58.1 vs 12.0 seconds), so treat these as single
+observations, not a revocation-latency guarantee for every AWS action.
+Times include probe latency of a few seconds.
 
 ### Run
 
@@ -645,12 +684,14 @@ checkov -d k8s --framework kubernetes --skip-download \
 python3 scripts/check_scan_coverage.py kubernetes checkov-kubernetes.json
 ```
 
-All evidence above is offline orchestration or static analysis. Live AWS/EKS
-containment, network-policy enforcement, S3 log delivery, and agent KMS/S3
-functionality remain unverified. The agent's explicit `kms:Decrypt` deny
+Apart from the [live kill-switch run](#measured-on-a-real-eks-cluster), all
+evidence above is offline orchestration or static analysis. Network-policy
+enforcement, S3 log delivery, and agent KMS/S3 functionality remain
+unverified. The agent's explicit `kms:Decrypt` deny
 still conflicts with reading its KMS-encrypted bucket; the live-verification
-section intentionally uses an EC2 read baseline. No universal or
-under-ten-second revocation claim is supported.
+section intentionally uses an EC2 read baseline. No universal AWS
+revocation-latency claim is supported; in the one verified run, AWS denials
+took 12.0 to 14.5 seconds.
 
 ---
 
