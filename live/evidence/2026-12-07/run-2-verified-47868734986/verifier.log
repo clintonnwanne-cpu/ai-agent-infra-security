@@ -1,0 +1,9 @@
+2026-12-07T16:50:13.741525+00:00 existing_session=success new_assumption=success
+2026-12-07T16:50:16.372789+00:00 existing_session=success new_assumption=success
+2026-12-07T16:50:18.988477+00:00 existing_session=success new_assumption=success
+2026-12-07T16:50:21.665174+00:00 existing_session=success new_assumption=success
+2026-12-07T16:50:24.154508+00:00 existing_session=success new_assumption=success
+2026-12-07T16:50:26.627814+00:00 existing_session=UnauthorizedOperation new_assumption=success
+2026-12-07T16:50:29.079849+00:00 existing_session=UnauthorizedOperation new_assumption=AccessDenied
+OBSERVED: both probes denied in this iteration, 16.9s after verifier start.
+Evidence covers this session, EC2 read, and web-identity path in this region; not every AWS action or a global timing bound.

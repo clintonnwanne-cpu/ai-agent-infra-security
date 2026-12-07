@@ -1,0 +1,26 @@
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Effect": "Allow",
+            "Principal": {
+                "Federated": "arn:aws:iam::490004633896:oidc-provider/oidc.eks.us-east-2.amazonaws.com/id/32B463826141D7CB32B47CA0B8D4910D"
+            },
+            "Action": "sts:AssumeRoleWithWebIdentity",
+            "Condition": {
+                "StringEquals": {
+                    "oidc.eks.us-east-2.amazonaws.com/id/32B463826141D7CB32B47CA0B8D4910D:sub": "system:serviceaccount:ai-agent:ai-agent-sa",
+                    "oidc.eks.us-east-2.amazonaws.com/id/32B463826141D7CB32B47CA0B8D4910D:aud": "sts.amazonaws.com"
+                }
+            }
+        },
+        {
+            "Sid": "AIAgentEmergencyDenyAssumption0",
+            "Effect": "Deny",
+            "Principal": {
+                "Federated": "arn:aws:iam::490004633896:oidc-provider/oidc.eks.us-east-2.amazonaws.com/id/32B463826141D7CB32B47CA0B8D4910D"
+            },
+            "Action": "sts:AssumeRoleWithWebIdentity"
+        }
+    ]
+}
