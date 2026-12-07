@@ -1,0 +1,22 @@
+name: Print live evidence (no AWS access)
+on:
+  push:
+    branches: [evidence-dump]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  dump:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: live-evidence
+          path: evidence
+          run-id: 47861525437
+          github-token: ${{ github.token }}
+      - name: Print evidence files
+        run: |
+          for f in $(find evidence -type f | sort); do
+            echo "===== $f"; cat "$f"; echo
+          done
