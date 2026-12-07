@@ -1,0 +1,8 @@
+1796660148.519409684 killswitch_start
+1796660154.100842291 rbac_denied
+1796660154.293468107 token_refused unauthorized
+1796660154.294988542 token_invalid
+1796660154.700590658 killswitch_end 1
+1796660156.828729035 pod_gone:agent-cooperative
+1796660186.141982245 pod_gone:agent-unlabeled-ignores-sigterm
+1796660186.143078209 all_pods_gone

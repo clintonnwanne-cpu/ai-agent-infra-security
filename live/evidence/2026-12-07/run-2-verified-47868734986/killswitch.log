@@ -1,0 +1,12 @@
+=== AI AGENT CONTAINMENT ===
+IAM target: arn:aws:iam::490004633896:role/ai-agent-security-lab-ai-agent-role
+IAM quarantine policy read-back matched.
+IAM trust policy read-back matched.
+Kubernetes target: ai-agent-live / ai-agent / ai-agent-sa
+rolebinding.rbac.authorization.k8s.io "ai-agent-rolebinding" deleted from ai-agent namespace
+serviceaccount "ai-agent-sa" deleted from ai-agent namespace
+pod "agent-cooperative" deleted from ai-agent namespace
+pod "agent-unlabeled-ignores-sigterm" deleted from ai-agent namespace
+Requested controls completed. Data-plane containment and pod termination are NOT verified.
+Run the README live verification procedure; there is no fixed revocation-time guarantee.
+Quarantine persists until explicit recovery. terraform apply alone is not a recovery procedure.

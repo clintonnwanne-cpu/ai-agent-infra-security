@@ -1,0 +1,13 @@
+=== AI AGENT CONTAINMENT ===
+IAM target: arn:aws:iam::490004633896:role/ai-agent-security-lab-ai-agent-role
+
+aws: [ERROR]: An error occurred (MalformedPolicyDocument) when calling the UpdateAssumeRolePolicy operation: AssumeRolepolicy contained an invalid principal: "STAR":"*".
+ERROR: Control failed: aws iam update-assume-role-policy --role-name ai-agent-security-lab-ai-agent-role --policy-document {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Federated":"arn:aws:iam::490004633896:oidc-provider/oidc.eks.us-east-2.amazonaws.com/id/7E2F51B1B6EC905BD13EC58B39E90425"},"Action":"sts:AssumeRoleWithWebIdentity","Condition":{"StringEquals":{"oidc.eks.us-east-2.amazonaws.com/id/7E2F51B1B6EC905BD13EC58B39E90425:aud":"sts.amazonaws.com","oidc.eks.us-east-2.amazonaws.com/id/7E2F51B1B6EC905BD13EC58B39E90425:sub":"system:serviceaccount:ai-agent:ai-agent-sa"}}},{"Sid":"AIAgentEmergencyDenyAssumption","Effect":"Deny","Principal":"*","Action":["sts:AssumeRole","sts:AssumeRoleWithSAML","sts:AssumeRoleWithWebIdentity"]}]}
+IAM quarantine policy read-back matched.
+ERROR: IAM trust policy read-back failed
+Kubernetes target: ai-agent-live / ai-agent / ai-agent-sa
+rolebinding.rbac.authorization.k8s.io "ai-agent-rolebinding" deleted from ai-agent namespace
+serviceaccount "ai-agent-sa" deleted from ai-agent namespace
+pod "agent-cooperative" deleted from ai-agent namespace
+pod "agent-unlabeled-ignores-sigterm" deleted from ai-agent namespace
+ERROR: Containment incomplete: 2 failed controls/checks. Review errors and retry.

@@ -1,0 +1,8 @@
+{
+  "role_arn": "arn:aws:iam::490004633896:role/ai-agent-security-lab-ai-agent-role",
+  "region": "us-east-2",
+  "access_key_sha256": "8c3103a67cf7339f1a21399438c1e7e42edb5c328c7d9c6390f99deac83dffd5",
+  "token_sha256": "405d81ce021f50424b83f35ad8cdaf73212d5cccec27bcb1882631cd78617139",
+  "session_expiration": "2026-12-07T16:30:43+00:00",
+  "baseline_at": "2026-12-07T16:15:45.508869+00:00"
+}

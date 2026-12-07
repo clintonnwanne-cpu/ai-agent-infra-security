@@ -1,0 +1,18 @@
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Effect": "Allow",
+            "Principal": {
+                "Federated": "arn:aws:iam::490004633896:oidc-provider/oidc.eks.us-east-2.amazonaws.com/id/7E2F51B1B6EC905BD13EC58B39E90425"
+            },
+            "Action": "sts:AssumeRoleWithWebIdentity",
+            "Condition": {
+                "StringEquals": {
+                    "oidc.eks.us-east-2.amazonaws.com/id/7E2F51B1B6EC905BD13EC58B39E90425:aud": "sts.amazonaws.com",
+                    "oidc.eks.us-east-2.amazonaws.com/id/7E2F51B1B6EC905BD13EC58B39E90425:sub": "system:serviceaccount:ai-agent:ai-agent-sa"
+                }
+            }
+        }
+    ]
+}

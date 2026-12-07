@@ -1,0 +1,8 @@
+1796662214.578583971 killswitch_start
+1796662220.437380286 rbac_denied
+1796662220.643751121 token_refused unauthorized
+1796662220.644793656 token_invalid
+1796662221.429764204 killswitch_end 0
+1796662223.277856022 pod_gone:agent-cooperative
+1796662253.284168849 pod_gone:agent-unlabeled-ignores-sigterm
+1796662253.285325039 all_pods_gone

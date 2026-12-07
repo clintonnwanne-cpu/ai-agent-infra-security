@@ -201,7 +201,10 @@ The [live harness](live/README.md) built a disposable cluster from this
 repo's Terraform (us-east-2, Kubernetes 1.35, platform eks.29, two t3.small
 nodes), ran the kill switch against a running agent, probed enforcement
 once per second, and destroyed every resource afterward. It ran from GitHub
-Actions with a short-lived OIDC role in a personal lab account.
+Actions, signing in to a personal lab account through GitHub's OIDC provider
+with short-lived credentials and no stored AWS keys. That role was deleted
+after the runs. Raw evidence with checksums is in
+[`live/evidence/2026-12-07/`](live/evidence/2026-12-07/README.md).
 [Run 47868734986](https://github.com/clintonnwanne-cpu/ai-agent-infra-security/actions/runs/47868734986),
 December 7, 2026. Seconds are measured from kill switch start:
 

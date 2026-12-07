@@ -1,0 +1,12 @@
+{
+  "started_utc": "2026-12-07T16:15:38Z",
+  "region": "us-east-2",
+  "kubernetes_version": "1.35",
+  "platform_version": "eks.29",
+  "repo_commit": "c3da15e9421365d109d55f7e6ba685f25df9af5b",
+  "agent_role_name": "ai-agent-security-lab-ai-agent-role",
+  "agent_pods": [
+    "agent-cooperative",
+    "agent-unlabeled-ignores-sigterm"
+  ]
+}

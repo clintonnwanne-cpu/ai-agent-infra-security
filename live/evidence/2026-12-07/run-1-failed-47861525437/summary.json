@@ -1,0 +1,26 @@
+{
+  "measured_from": "kill switch start",
+  "killswitch_runtime_s": 6.2,
+  "killswitch_exit_code": 1,
+  "aws": {
+    "verifier_passed": false,
+    "probe_iterations": 128,
+    "existing_session_denied_s": 58.1,
+    "new_assumption_denied_s": null,
+    "both_denied_same_iteration_s": null
+  },
+  "kubernetes": {
+    "rbac_list_pods_denied_s": 5.6,
+    "agent_token_first_refused_s": 5.8,
+    "agent_token_first_refusal_type": "unauthorized",
+    "agent_token_invalid_s": 5.8,
+    "cooperative_pod_gone_s": 8.3,
+    "unlabeled_sigterm_ignoring_pod_gone_s": 37.6,
+    "all_agent_pods_gone_s": 37.6
+  },
+  "caveats": [
+    "One run, one region, one session, one EC2 read and one assumption path.",
+    "Times include probe latency; each probe iteration takes a few seconds.",
+    "Not a global revocation-latency guarantee for every AWS action."
+  ]
+}

@@ -37,6 +37,55 @@ Defaults: Kubernetes `1.35` (`K8S_VERSION` to override; the script refuses
 versions that are not in standard support), region `us-east-2`, and a public
 EKS API restricted to the CloudShell address as a `/32`.
 
+## How the published results were produced (GitHub Actions)
+
+The December 7, 2026 results in the main README came from
+`.github/workflows/live-eks-verification.yml`. A push to the `live-run`
+branch runs `up`, `test`, then `down`; `down` runs even if an earlier step
+fails. The job signs in to AWS through GitHub's OIDC provider, so no AWS keys
+are stored in GitHub. Evidence from both runs is in
+[`evidence/2026-12-07/`](evidence/2026-12-07/README.md).
+
+The lab role's trust policy, exactly as used:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Principal": {"Federated": "arn:aws:iam::<ACCOUNT_ID>:oidc-provider/token.actions.githubusercontent.com"},
+    "Action": "sts:AssumeRoleWithWebIdentity",
+    "Condition": {
+      "StringEquals": {"token.actions.githubusercontent.com:aud": "sts.amazonaws.com"},
+      "StringLike": {"token.actions.githubusercontent.com:sub": "repo:clintonnwanne-cpu/ai-agent-infra-security:ref:refs/heads/live-run"}
+    }
+  }]
+}
+```
+
+The role had `AdministratorAccess`, because Terraform creates VPC, EKS, IAM and
+KMS resources, and a 4-hour maximum session. It was deleted right after the
+runs, so the workflow cannot run until a role is recreated.
+
+Already in place: actions pinned to commit SHAs, `GITHUB_TOKEN` limited to
+`id-token: write` and `contents: read`, one run at a time (`concurrency`), the
+account guard, and an EKS API reachable only from the runner's own IP as a
+`/32`.
+
+If you reuse this, harden it further than this lab did:
+
+- Match `sub` with `StringEquals` on the exact value. There is no wildcard
+  above, but `StringEquals` makes that impossible to get wrong later.
+- Run the job in a GitHub Environment with a required reviewer and trust
+  `repo:OWNER/REPO:environment:NAME` instead of a branch, so a push alone
+  cannot start a paid run with admin rights.
+- Replace `AdministratorAccess` with a scoped policy, and put a permissions
+  boundary on the roles Terraform creates.
+- Repositories created after July 15, 2026, or opted in to immutable subject
+  claims, get a `sub` that includes owner and repository IDs. Match the format
+  your repository actually issues.
+- Delete the role when you are done.
+
 ## What `test` does
 
 1. Deploys two pods that use the agent ServiceAccount: one labeled and
