@@ -12,7 +12,7 @@ metadata:
   name: ai-agent-sa
   namespace: ai-agent
   annotations:
-    eks.amazonaws.com/role-arn: arn:aws:iam::630243422167:role/ai-agent-security-lab-ai-agent-role
+    eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/ai-agent-security-lab-ai-agent-role
   labels:
     app: ai-agent
 ---

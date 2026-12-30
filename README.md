@@ -1,5 +1,9 @@
 # AI Agent Infrastructure Security
 
+[![Kill switch offline tests](https://github.com/clintonnwanne-cpu/ai-agent-infra-security/actions/workflows/kill-switch-tests.yml/badge.svg)](https://github.com/clintonnwanne-cpu/ai-agent-infra-security/actions/workflows/kill-switch-tests.yml)
+[![IaC Security Scan (Checkov)](https://github.com/clintonnwanne-cpu/ai-agent-infra-security/actions/workflows/checkov.yml/badge.svg)](https://github.com/clintonnwanne-cpu/ai-agent-infra-security/actions/workflows/checkov.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 An experimental infrastructure-security proof of concept for AI agents on
 EKS. Terraform and Kubernetes manifests define scoped permissions, explicit
 deny guardrails, network-policy configuration, and an emergency containment
@@ -8,6 +12,89 @@ evidence, and one verified live kill-switch run on a disposable EKS cluster
 ([measured results](#measured-on-a-real-eks-cluster)). Network-policy
 enforcement, S3 log delivery, agent KMS/S3 functionality, and production
 deployment readiness remain unverified.
+
+**In one line:** on a real EKS cluster, the kill switch cut off an AI agent's
+Kubernetes access in 5.9 seconds and its ability to obtain new AWS credentials
+in 14.5 seconds, measured once per second from GitHub Actions with no stored
+cloud keys. One verified run; the limits are stated below.
+
+---
+
+## Measured on a real EKS cluster
+
+The [live harness](live/README.md) built a disposable cluster from this
+repo's Terraform (us-east-2, Kubernetes 1.35, platform eks.29, two t3.small
+nodes), ran the kill switch against a running agent, probed enforcement
+once per second, and destroyed every resource afterward. It ran from GitHub
+Actions, signing in to a personal lab account through GitHub's OIDC provider
+with short-lived credentials and no stored AWS keys. That role was deleted
+after the runs. Raw evidence with checksums is in
+[`live/evidence/2026-12-07/`](live/evidence/2026-12-07/README.md).
+[Run 47868734986](https://github.com/clintonnwanne-cpu/ai-agent-infra-security/actions/runs/47868734986),
+December 7, 2026. Seconds are measured from kill switch start:
+
+| What was cut off | Seconds |
+| --- | --- |
+| Agent ServiceAccount can no longer list pods (RBAC) | 5.9 |
+| Agent's existing Kubernetes token refused | 6.1 |
+| Agent pod that exits on SIGTERM gone | 8.7 |
+| Unlabeled agent pod that ignores SIGTERM gone | 38.7 |
+| Agent's existing AWS session denied (`ec2:DescribeInstances`) | 12.0 |
+| New AWS sign-in as the agent role denied (`AssumeRoleWithWebIdentity`) | 14.5 |
+
+The kill switch itself ran in 6.9 seconds and exited 0.
+
+The first live run (run 47861525437, same day) failed, and that failure is
+why the trust-policy step now looks the way it does. IAM rejected the
+original `"Principal": "*"` deny with `MalformedPolicyDocument`, so the
+kill switch exited 1 and new web-identity sign-ins stayed open for the full
+300-second observation window. The deny-all quarantine still cut off the
+existing AWS session (at 58.1 seconds in that run), and the Kubernetes
+results matched the run above to within about a second. The fix mirrors each
+trusted principal into an unconditional deny, and the offline fake IAM now
+rejects a bare `*` principal so the mistake cannot pass tests again.
+
+Limits: one verified run, one region, one session, one EC2 read and one
+assumption path. AWS-side timing varied between the two runs (existing
+session denied at 58.1 vs 12.0 seconds), so treat these as single
+observations, not a revocation-latency guarantee for every AWS action.
+Times include probe latency of a few seconds.
+
+---
+
+## How the pieces fit
+
+```mermaid
+flowchart LR
+  subgraph EKS["EKS cluster, ai-agent namespace"]
+    Pod["Agent pod<br/>app=ai-agent"]
+    SA["ServiceAccount<br/>ai-agent-sa"]
+    Role["Role + RoleBinding<br/>pods, logs, configmaps only<br/>no secrets, no other namespaces"]
+    NP["NetworkPolicy<br/>deny ingress<br/>egress TCP 443, 6443; UDP 53"]
+  end
+  subgraph AWS["AWS account"]
+    OIDC["Cluster OIDC provider"]
+    IAMRole["Agent IAM role (IRSA)"]
+    Allow["Allow policy<br/>EKS and EC2 metadata reads<br/>one S3 bucket, own CloudWatch logs"]
+    Deny["Deny policy<br/>IAM escalation, EKS mutation<br/>secrets, KMS decrypt, other S3"]
+  end
+  KS["scripts/kill_switch.sh<br/>1. inline DenyAll on the role<br/>2. deny every trusted principal<br/>3. delete RoleBinding, ServiceAccount, pods"]
+  Verify["scripts/verify_aws_containment.py<br/>probes once per second"]
+
+  Pod --> SA --> Role
+  Pod -.-> NP
+  SA -- "web identity token" --> OIDC --> IAMRole
+  IAMRole --> Allow
+  IAMRole --> Deny
+  KS --> IAMRole
+  KS --> SA
+  Verify -. "measures seconds to denial" .-> IAMRole
+```
+
+Read it left to right: the agent pod gets Kubernetes permissions through a
+namespace-scoped Role and AWS permissions through IRSA. The kill switch
+quarantines the IAM role first, then removes the Kubernetes identity. The
+verifier measures how long each path stays open.
 
 ---
 
@@ -195,46 +282,6 @@ that data-plane containment and pod termination remain unverified.
 Unknown options and conflicting `--iam-only --k8s-only` exit before any calls.
 `--dry-run` makes no AWS or Kubernetes calls.
 
-### Measured on a real EKS cluster
-
-The [live harness](live/README.md) built a disposable cluster from this
-repo's Terraform (us-east-2, Kubernetes 1.35, platform eks.29, two t3.small
-nodes), ran the kill switch against a running agent, probed enforcement
-once per second, and destroyed every resource afterward. It ran from GitHub
-Actions, signing in to a personal lab account through GitHub's OIDC provider
-with short-lived credentials and no stored AWS keys. That role was deleted
-after the runs. Raw evidence with checksums is in
-[`live/evidence/2026-12-07/`](live/evidence/2026-12-07/README.md).
-[Run 47868734986](https://github.com/clintonnwanne-cpu/ai-agent-infra-security/actions/runs/47868734986),
-December 7, 2026. Seconds are measured from kill switch start:
-
-| What was cut off | Seconds |
-| --- | --- |
-| Agent ServiceAccount can no longer list pods (RBAC) | 5.9 |
-| Agent's existing Kubernetes token refused | 6.1 |
-| Agent pod that exits on SIGTERM gone | 8.7 |
-| Unlabeled agent pod that ignores SIGTERM gone | 38.7 |
-| Agent's existing AWS session denied (`ec2:DescribeInstances`) | 12.0 |
-| New AWS sign-in as the agent role denied (`AssumeRoleWithWebIdentity`) | 14.5 |
-
-The kill switch itself ran in 6.9 seconds and exited 0.
-
-The first live run (run 47861525437, same day) failed, and that failure is
-why the trust-policy step now looks the way it does. IAM rejected the
-original `"Principal": "*"` deny with `MalformedPolicyDocument`, so the
-kill switch exited 1 and new web-identity sign-ins stayed open for the full
-300-second observation window. The deny-all quarantine still cut off the
-existing AWS session (at 58.1 seconds in that run), and the Kubernetes
-results matched the run above to within about a second. The fix mirrors each
-trusted principal into an unconditional deny, and the offline fake IAM now
-rejects a bare `*` principal so the mistake cannot pass tests again.
-
-Limits: one verified run, one region, one session, one EC2 read and one
-assumption path. AWS-side timing varied between the two runs (existing
-session denied at 58.1 vs 12.0 seconds), so treat these as single
-observations, not a revocation-latency guarantee for every AWS action.
-Times include probe latency of a few seconds.
-
 ### Run
 
 From the repository root, use an independent operator with
@@ -249,7 +296,7 @@ cluster from the default context. Set overrides when Terraform resource
 names differ from the defaults.
 
 ```bash
-export AWS_ACCOUNT_ID=630243422167  # replace with the intended account
+export AWS_ACCOUNT_ID=123456789012  # replace with the intended account
 export K8S_CONTEXT=YOUR_EKS_CONTEXT
 export AGENT_ROLE_NAME=ai-agent-security-lab-ai-agent-role
 export AGENT_NAMESPACE=ai-agent AGENT_SA=ai-agent-sa
@@ -720,8 +767,10 @@ Do not use the mocked documentation addresses. The deployment-input requirement
 and live-verification limits above remain unresolved even when source CI passes.
 
 Review the actual account, region, resource names, and ServiceAccount IAM-role
-annotation in `k8s/rbac.yaml`; the manifest contains a fixed account/role ARN
-and does not automatically follow Terraform variable overrides. Establish
+annotation in `k8s/rbac.yaml`; the manifest ships with a placeholder account ID
+(`123456789012`) in a fixed role ARN and does not automatically follow Terraform
+variable overrides. The live harness substitutes the real account; a manual
+`kubectl apply` must edit it first. Establish
 approved operator Kubernetes access separately: this configuration does not
 enable automatic cluster-creator administrator access. Generating kubeconfig
 does not by itself grant Kubernetes permissions. Confirm the cluster network
@@ -790,6 +839,6 @@ required data and evidence.
 
 ## Author
 
-Clinton Nwanne — Cloud Security Infrastructure Engineer, Atlanta GA
+Clinton Nwanne — Security engineer, Atlanta GA
 [LinkedIn](https://www.linkedin.com/in/clintonnwanne/) |
 [GitHub](https://github.com/clintonnwanne-cpu)
